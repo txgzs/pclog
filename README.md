@@ -28,9 +28,11 @@ $db_name = 'pclog';//数据库名称自行修改
 # 运行环境：
 PHP7.0+
 MySQL5.0+
-
 ============
+
 ** 测试网址：https://log.bajia.de5.net:88/（测试站无法修改后台信息，删掉了部分代码以防有人乱改） **
 后台默认账号和密码admin,123456
 忘记后台密码的话，使用SQL语句重置
+```bash
 UPDATE admin SET username = 'admin', password = 'e10adc3949ba59abbe56e057f20f883e' WHERE id = 1;
+```

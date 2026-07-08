@@ -1,0 +1,152 @@
+<?php
+session_start();
+if(!isset($_SESSION['admin'])){header("Location:login.html");exit;}
+include 'config.php';
+$admin = $_SESSION['admin'];
+
+if($_POST){
+    $sn = getOrderSn();
+    $key = getShareKey();
+    $cust_name = mysqli_real_escape_string($conn, trim($_POST['cust_name']));
+    $cust_phone = mysqli_real_escape_string($conn, trim($_POST['cust_phone']));
+    $cust_addr = mysqli_real_escape_string($conn, trim($_POST['cust_addr']));
+    $pc_model = mysqli_real_escape_string($conn, trim($_POST['pc_model']));
+    $repair_plan = mysqli_real_escape_string($conn, trim($_POST['repair_plan']));
+    $fault = mysqli_real_escape_string($conn, trim($_POST['fault_desc']));
+    $parts_cost = floatval($_POST['parts_cost']);
+    $work_cost = floatval($_POST['work_cost']);
+    $total = $parts_cost + $work_cost;
+    $gettime = trim($_POST['get_time']);
+    $status = intval($_POST['status']);
+
+    // 处理维修配件：按行分割数组，转json存储
+    $itemRaw = trim($_POST['item'] ?? '');
+    $itemLines = explode("\n", $itemRaw);
+    $itemArr = [];
+    foreach($itemLines as $line){
+        $line = trim($line);
+        if(!empty($line)) $itemArr[] = $line;
+    }
+    $repair_json = json_encode($itemArr, JSON_UNESCAPED_UNICODE);
+
+    // 处理多图上传
+    $imgArr = [];
+    if(!empty($_FILES['img']['name'][0])){
+        foreach($_FILES['img']['name'] as $k=>$v){
+            $singleFile = [
+                'name' => $_FILES['img']['name'][$k],
+                'type' => $_FILES['img']['type'][$k],
+                'tmp_name' => $_FILES['img']['tmp_name'][$k],
+                'size' => $_FILES['img']['size'][$k]
+            ];
+            $res = uploadImg($singleFile);
+            if($res['code'] == 1){
+                $imgArr[] = $res['path'];
+            }
+        }
+    }
+    $img_list = implode(',',$imgArr);
+
+    // 插入数据库完整字段
+    $sql = "INSERT INTO repair_order(
+        admin_id,order_sn,share_key,cust_name,cust_phone,cust_addr,pc_model,repair_plan,
+        fault_desc,img_list,repair_items,parts_cost,work_cost,total,get_time,status,remark
+    ) VALUES(
+        {$admin['id']},'$sn','$key','$cust_name','$cust_phone','$cust_addr','$pc_model','$repair_plan',
+        '$fault','$img_list','$repair_json',$parts_cost,$work_cost,$total,'$gettime',$status,'".mysqli_real_escape_string($conn, $_POST['remark'])."'
+    )";
+    mysqli_query($conn,$sql);
+
+    echo "<script>alert('工单创建成功！');location.href='admin.php'</script>";
+    exit;
+}
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新建维修工单</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
+body{background:#f5f7fa;padding:15px}
+.box{max-width:700px;margin:0 auto;background:#fff;padding:25px;border-radius:10px}
+h2{margin-bottom:20px}
+.form-item{margin-bottom:16px}
+label{display:block;margin-bottom:6px;font-weight:500}
+input,textarea{width:100%;padding:11px;border:1px solid #ddd;border-radius:6px;font-size:16px}
+small{color:#666;font-size:13px}
+button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius:6px;font-size:16px;cursor:pointer}
+.back{display:inline-block;margin-bottom:15px;color:#0066cc;text-decoration:none}
+.row{display:flex;gap:10px}
+.row .form-item{flex:1}
+</style>
+</head>
+<body>
+<div class="box">
+    <a href="admin.php" class="back">← 返回工单列表</a>
+    <h2>新建维修工单</h2>
+    <form method="post" enctype="multipart/form-data">
+        <div class="form-item">
+            <label>客户姓名</label>
+            <input type="text" name="cust_name" required>
+        </div>
+        <div class="form-item">
+            <label>客户电话</label>
+            <input type="text" name="cust_phone" required>
+        </div>
+        <div class="form-item">
+            <label>客户地址</label>
+            <input type="text" name="cust_addr">
+        </div>
+        <div class="form-item">
+            <label>设备型号</label>
+            <input type="text" name="pc_model" required>
+        </div>
+        <div class="form-item">
+            <label>故障描述</label>
+            <textarea name="fault_desc" rows="3" required placeholder="详细描述故障现象"></textarea>
+        </div>
+        <div class="form-item">
+            <label>上传维修照片（可多选 / 手机直接拍照）</label>
+            <input type="file" name="img[]" multiple accept="image/*" capture="environment">
+            <small>手机点击可直接拍照，单张最大4M</small>
+        </div>
+        <div class="form-item">
+            <label>维修方案</label>
+            <textarea name="repair_plan" rows="3" placeholder="填写检测后的维修处理方案"></textarea>
+        </div>
+        <div class="form-item">
+            <label>维修配件（每行一条配件）</label>
+            <textarea name="item" rows="3" placeholder="例如：
+            固态硬盘 350元
+            系统重装 80元"></textarea>
+            <small>一行一个配件，保存后自动分行展示，不会出现代码文本</small>
+        </div>
+        <div class="row">
+            <div class="form-item">
+                <label>配件费用</label>
+                <input type="number" step="0.01" min="0" name="parts_cost" value="0">
+            </div>
+            <div class="form-item">
+                <label>手工工时费</label>
+                <input type="number" step="0.01" min="0" name="work_cost" value="0">
+            </div>
+        </div>
+        <div class="form-item">
+            <label>取机时间</label>
+            <input type="date" name="get_time">
+        </div>
+        <div class="form-item">
+            <label>工单状态(0待修/1维修中/2已完成/3已取走)</label>
+            <input type="number" min="0" max="3" name="status" value="0">
+        </div>
+        <div class="form-item">
+            <label>商家内部备注（客户不可见）</label>
+            <textarea name="remark" rows="3" placeholder="仅商家后台可见，客户查询页面不展示"></textarea>
+        </div>
+        <button type="submit">保存工单</button>
+    </form>
+</div>
+</body>
+</html>

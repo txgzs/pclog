@@ -9,6 +9,7 @@ $stat_start = trim($_GET['stat_start'] ?? '');
 $stat_end = trim($_GET['stat_end'] ?? '');
 $keyword = trim($_GET['keyword'] ?? '');
 $quick_cycle = trim($_GET['cycle'] ?? '');
+$isExport = isset($_GET['export']); // 判断是否导出Excel
 
 $today = date("Y-m-d");
 $week_start = date("Y-m-d", strtotime("this week monday"));
@@ -32,12 +33,12 @@ if($quick_cycle == "week"){
     $stat_end = $today;
 }
 
-// ===================== 统一WHERE条件（统计、工单列表共用） =====================
+// ===================== 统一WHERE条件（统计、工单列表、导出共用） =====================
 $base_where = "admin_id = " . $admin['id'];
-// 日期条件同时作用统计+工单
+// 日期条件同时作用统计+工单+导出
 if(!empty($stat_start)) $base_where .= " AND create_time >= '$stat_start 00:00:00'";
 if(!empty($stat_end)) $base_where .= " AND create_time <= '$stat_end 23:59:59'";
-// 全局关键词（工单多字段 + 统计故障描述）
+// 全局关键词筛选
 if(!empty($keyword)){
     $kw = mysqli_real_escape_string($conn, $keyword);
     $base_where .= " AND (
@@ -59,6 +60,88 @@ $sum_parts = floatval($stat_data['sum_parts']);
 $sum_work = floatval($stat_data['sum_work']);
 $sum_total = floatval($stat_data['sum_total']);
 
+// ===================== 修复后Excel导出逻辑（解决长数字科学计数法） =====================
+if($isExport){
+    set_time_limit(0);
+    // 14列表头
+    $header = [
+        "工单编号",
+        "客户姓名",
+        "客户电话",
+        "客户地址",
+        "设备型号",
+        "故障描述",
+        "维修方案",
+        "维修配件",
+        "配件费用",
+        "手工费用",
+        "合计金额",
+        "取机时间",
+        "工单状态",
+        "商家备注"
+    ];
+    $exportSql = "SELECT * FROM repair_order WHERE $base_where ORDER BY create_time DESC";
+    $exportRes = mysqli_query($conn, $exportSql);
+
+    header('Content-Type: application/vnd.ms-excel;charset=utf-8');
+    header('Content-Disposition: attachment;filename="工单报表_'.date("YmdHis").'.csv"');
+    header('Cache-Control: max-age=0');
+    echo "\xEF\xBB\xBF";
+    $fp = fopen('php://output','w');
+
+    fputcsv($fp, $header, ',', '"');
+    $statusMap = ["待修","维修中","已修好","已取走"];
+
+    while($row = mysqli_fetch_assoc($exportRes)){
+        $items = json_decode($row['repair_items'],true);
+        if(!is_array($items)) $items = [];
+        $itemText = implode("\n",$items);
+
+        // 关键：工单编号、电话套上 ="""" 强制Excel文本格式，避免科学计数
+        $orderSnText = '="' . $row['order_sn'] . '"';
+        $phoneText = '="' . $row['cust_phone'] . '"';
+
+        $rowData = [
+            $orderSnText,
+            $row['cust_name'],
+            $phoneText,
+            $row['cust_addr'],
+            $row['pc_model'],
+            $row['fault_desc'],
+            $row['repair_plan'],
+            $itemText,
+            number_format($row['parts_cost'],2),
+            number_format($row['work_cost'],2),
+            number_format($row['total'],2),
+            $row['get_time'],
+            $statusMap[$row['status']] ?? "未知",
+            empty($row['remark']) ? "无" : $row['remark']
+        ];
+        fputcsv($fp, $rowData, ',', '"');
+    }
+
+    // 汇总行
+    $sumRow = [
+        "汇总统计",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "配件总金额：".number_format($sum_parts,2),
+        "工时总金额：".number_format($sum_work,2),
+        "总收入：".number_format($sum_total,2),
+        "",
+        "",
+        ""
+    ];
+    fputcsv($fp, $sumRow, ',', '"');
+
+    fclose($fp);
+    exit;
+}
 // ===================== 工单分页列表（共用统一筛选条件） =====================
 $page = isset($_GET['p'])?intval($_GET['p']):1;
 $limit = 15;
@@ -80,8 +163,9 @@ $total_page = ceil($total/$limit);
 *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
 body{background:#f5f7fa;padding:12px}
 .top{background:#0066cc;color:#fff;padding:14px;border-radius:8px;display:flex;justify-content:space-between;align-items:center}
-.btns{margin:16px 0}
+.btns{margin:16px 0;display:flex;gap:12px;align-items:center}
 a.btn{display:inline-block;padding:10px 16px;background:#0066cc;color:#fff;text-decoration:none;border-radius:6px}
+a.btn-export{background:#009944;}
 table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
 th,td{padding:12px 8px;border:1px solid #eee;text-align:center;font-size:14px}
 th{background:#f0f5ff}
@@ -157,9 +241,18 @@ td[data-label="备注"]{
     </div>
 </div>
 
-<!-- 仅保留新建工单按钮，删除下方独立工单搜索框 -->
+<!-- 新建工单 + 导出Excel按钮 -->
 <div class="btns">
     <a href="add_order.php" class="btn">新建维修工单</a>
+    <?php
+    // 拼接导出链接，携带当前所有筛选参数
+    $exportUrl = "admin.php?export=1";
+    if(!empty($keyword)) $exportUrl .= "&keyword=".urlencode($keyword);
+    if(!empty($stat_start)) $exportUrl .= "&stat_start=".urlencode($stat_start);
+    if(!empty($stat_end)) $exportUrl .= "&stat_end=".urlencode($stat_end);
+    if(!empty($quick_cycle)) $exportUrl .= "&cycle=".urlencode($quick_cycle);
+    ?>
+    <a href="<?=$exportUrl?>" class="btn btn-export">导出当前筛选结果Excel</a>
 </div>
 
 <!-- 表格、表头、循环、操作栏 一字未改，仅备注增加换行样式 -->

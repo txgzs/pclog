@@ -15,10 +15,12 @@ if($_POST){
     $fault = mysqli_real_escape_string($conn, trim($_POST['fault_desc']));
     $parts_cost = floatval($_POST['parts_cost']);
     $work_cost = floatval($_POST['work_cost']);
-    $total = $parts_cost + $work_cost;
+    $total = $parts_cost + $work_cost + $visit_fee;
     $gettime = trim($_POST['get_time']);
     $status = intval($_POST['status']);
-
+    $cost = mysqli_real_escape_string($conn, trim($_POST['cost']));
+    $visit_fee = mysqli_real_escape_string($conn, trim($_POST['visit_fee']));
+    
     // 处理维修配件：按行分割数组，转json存储
     $itemRaw = trim($_POST['item'] ?? '');
     $itemLines = explode("\n", $itemRaw);
@@ -50,10 +52,10 @@ if($_POST){
     // 插入数据库完整字段
     $sql = "INSERT INTO repair_order(
         admin_id,order_sn,share_key,cust_name,cust_phone,cust_addr,pc_model,repair_plan,
-        fault_desc,img_list,repair_items,parts_cost,work_cost,total,get_time,status,remark
+        fault_desc,img_list,repair_items,parts_cost,work_cost,cost,visit_fee,total,get_time,status,remark
     ) VALUES(
         {$admin['id']},'$sn','$key','$cust_name','$cust_phone','$cust_addr','$pc_model','$repair_plan',
-        '$fault','$img_list','$repair_json',$parts_cost,$work_cost,$total,'$gettime',$status,'".mysqli_real_escape_string($conn, $_POST['remark'])."'
+        '$fault','$img_list','$repair_json',$parts_cost,$work_cost,$cost,$visit_fee,$total,'$gettime',$status,'".mysqli_real_escape_string($conn, $_POST['remark'])."'
     )";
     mysqli_query($conn,$sql);
 
@@ -66,6 +68,7 @@ if($_POST){
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="logo.png">
 <title>新建维修工单</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
@@ -131,6 +134,16 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
             <div class="form-item">
                 <label>手工工时费</label>
                 <input type="number" step="0.01" min="0" name="work_cost" value="0">
+            </div>
+        </div>
+        <div class="row">
+            <div class="item">
+                <label>配件成本（商家内部，客户不可见）</label>
+                <input type="number" step="0.01" min="0" name="cost" value="0.00" required>
+            </div>
+            <div class="item">
+                <label>上门服务费</label>
+                <input type="number" step="0.01" min="0" name="visit_fee" value="0.00" required>
             </div>
         </div>
         <div class="form-item">

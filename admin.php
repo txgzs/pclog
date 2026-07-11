@@ -265,7 +265,7 @@ td[data-label="备注"]{
             <h4 style="color:#009944;">¥<?=number_format($sum_visit,2)?></h4>
         </div>
         <div class="stat-card">
-            <div>总利润（收入-成本+上门）</div>
+            <div>总利润（收入-成本）</div>
             <h4 style="color:#0066cc;">¥<?=number_format($sum_profit,2)?></h4>
         </div>
     </div>

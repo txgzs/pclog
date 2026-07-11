@@ -72,7 +72,7 @@ body{background:#f5f7fa;padding:15px}
 .form-item{margin-bottom:16px}
 label{display:block;margin-bottom:6px;font-weight:bold}
 input,textarea{width:100%;padding:11px;border:1px solid #ddd;border-radius:6px;font-size:16px}
-.readonly{background:#f8f8f8;color:#666}
+.readonly{background:#f8f8f8;color:#666;text-align:left;white-space:pre-line;}
 .total{font-size:20px;color:#c00;font-weight:bold;margin:15px 0}
 button{width:100%;padding:13px;background:#0066cc;color:#fff;border:none;border-radius:6px;font-size:16px;margin-top:10px;cursor:pointer}
 .print{margin-top:10px;background:#333}

@@ -1,4 +1,6 @@
 <?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 session_start();
 if(!isset($_SESSION['admin'])){header("Location:login.html");exit;}
 include 'config.php';
@@ -13,14 +15,26 @@ if($_POST){
     $pc_model = mysqli_real_escape_string($conn, trim($_POST['pc_model']));
     $repair_plan = mysqli_real_escape_string($conn, trim($_POST['repair_plan']));
     $fault = mysqli_real_escape_string($conn, trim($_POST['fault_desc']));
+    
+    // 新增接收成本、上门费
+    $cost = floatval(trim($_POST['cost'] ?? 0));
+    $visit_fee = floatval(trim($_POST['visit_fee'] ?? 0));
     $parts_cost = floatval($_POST['parts_cost']);
     $work_cost = floatval($_POST['work_cost']);
+    // 修正总价：配件费+工时费+上门费
     $total = $parts_cost + $work_cost + $visit_fee;
-    $gettime = trim($_POST['get_time']);
-    $status = intval($_POST['status']);
-    $cost = mysqli_real_escape_string($conn, trim($_POST['cost']));
-    $visit_fee = mysqli_real_escape_string($conn, trim($_POST['visit_fee']));
     
+    // 修复取机时间：为空则赋值NULL，不填空字符串
+    $gettime = trim($_POST['get_time']);
+    if(empty($gettime)){
+        $gettime_val = "NULL";
+    }else{
+        $gettime_val = "'".mysqli_real_escape_string($conn, $gettime)."'";
+    }
+
+    $status = intval($_POST['status']);
+    $create_time = date("Y-m-d H:i:s");
+
     // 处理维修配件：按行分割数组，转json存储
     $itemRaw = trim($_POST['item'] ?? '');
     $itemLines = explode("\n", $itemRaw);
@@ -49,15 +63,22 @@ if($_POST){
     }
     $img_list = implode(',',$imgArr);
 
-    // 插入数据库完整字段
+    // 插入数据库：补充 cost、visit_fee、create_time 字段
     $sql = "INSERT INTO repair_order(
         admin_id,order_sn,share_key,cust_name,cust_phone,cust_addr,pc_model,repair_plan,
-        fault_desc,img_list,repair_items,parts_cost,work_cost,cost,visit_fee,total,get_time,status,remark
+        fault_desc,img_list,repair_items,parts_cost,work_cost,cost,visit_fee,total,get_time,status,remark,create_time
     ) VALUES(
         {$admin['id']},'$sn','$key','$cust_name','$cust_phone','$cust_addr','$pc_model','$repair_plan',
-        '$fault','$img_list','$repair_json',$parts_cost,$work_cost,$cost,$visit_fee,$total,'$gettime',$status,'".mysqli_real_escape_string($conn, $_POST['remark'])."'
+        '$fault','$img_list','$repair_json',$parts_cost,$work_cost,$cost,$visit_fee,$total,$gettime_val,$status,'".mysqli_real_escape_string($conn, $_POST['remark'])."','$create_time'
     )";
-    mysqli_query($conn,$sql);
+    $queryResult = mysqli_query($conn,$sql);
+
+    // 打印数据库错误，提交失败直接显示原因
+    if(!$queryResult){
+        echo "<h3>创建失败，SQL错误：</h3>";
+        echo mysqli_error($conn);
+        exit;
+    }
 
     echo "<script>alert('工单创建成功！');location.href='admin.php'</script>";
     exit;
@@ -68,7 +89,6 @@ if($_POST){
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" type="image/png" href="logo.png">
 <title>新建维修工单</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
@@ -136,18 +156,19 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
                 <input type="number" step="0.01" min="0" name="work_cost" value="0">
             </div>
         </div>
+        <!-- 新增配件成本、上门费输入框 -->
         <div class="row">
-            <div class="item">
+            <div class="form-item">
                 <label>配件成本（商家内部，客户不可见）</label>
                 <input type="number" step="0.01" min="0" name="cost" value="0.00" required>
             </div>
-            <div class="item">
+            <div class="form-item">
                 <label>上门服务费</label>
                 <input type="number" step="0.01" min="0" name="visit_fee" value="0.00" required>
             </div>
         </div>
         <div class="form-item">
-            <label>取机时间</label>
+            <label>取机时间（可留空）</label>
             <input type="date" name="get_time">
         </div>
         <div class="form-item">

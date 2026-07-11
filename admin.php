@@ -54,11 +54,22 @@ if(!empty($keyword)){
 $stat_where = $base_where;
 
 // 收入汇总计算
-$stat_sql = "SELECT SUM(parts_cost) AS sum_parts, SUM(work_cost) AS sum_work, SUM(total) AS sum_total FROM repair_order WHERE $stat_where";
+$stat_sql = "SELECT 
+    SUM(parts_cost) AS sum_parts, 
+    SUM(work_cost) AS sum_work, 
+    SUM(cost) AS sum_cost,
+    SUM(visit_fee) AS sum_visit
+    FROM repair_order WHERE $stat_where";
 $stat_data = mysqli_fetch_assoc(mysqli_query($conn, $stat_sql));
 $sum_parts = floatval($stat_data['sum_parts']);
 $sum_work = floatval($stat_data['sum_work']);
-$sum_total = floatval($stat_data['sum_total']);
+$sum_cost = floatval($stat_data['sum_cost']); // 总成本
+$sum_visit = floatval($stat_data['sum_visit']); // 总上门费
+
+// 修正：真实总收入 = 配件费合计 + 手工费合计 + 上门费合计
+$sum_total = $sum_parts + $sum_work + $sum_visit;
+// 利润 = 总收入 - 配件成本
+$sum_profit = $sum_total - $sum_cost;
 
 // ===================== 修复后Excel导出逻辑（解决长数字科学计数法） =====================
 if($isExport){
@@ -73,7 +84,9 @@ if($isExport){
         "故障描述",
         "维修方案",
         "维修配件",
+        "配件成本",
         "配件费用",
+        "上门服务费",
         "手工费用",
         "合计金额",
         "取机时间",
@@ -102,40 +115,44 @@ if($isExport){
         $phoneText = '="' . $row['cust_phone'] . '"';
 
         $rowData = [
-            $orderSnText,
-            $row['cust_name'],
-            $phoneText,
-            $row['cust_addr'],
-            $row['pc_model'],
-            $row['fault_desc'],
-            $row['repair_plan'],
-            $itemText,
-            number_format($row['parts_cost'],2),
-            number_format($row['work_cost'],2),
-            number_format($row['total'],2),
-            $row['get_time'],
-            $statusMap[$row['status']] ?? "未知",
-            empty($row['remark']) ? "无" : $row['remark']
-        ];
+        $orderSnText,
+        $row['cust_name'],
+        $phoneText,
+        $row['cust_addr'],
+        $row['pc_model'],
+        $row['fault_desc'],
+        $row['repair_plan'],
+        $itemText,
+        number_format($row['cost'],2), // 新增配件成本
+        number_format($row['parts_cost'],2),
+        number_format($row['visit_fee'],2), // 新增上门费
+        number_format($row['work_cost'],2),
+        number_format($row['total'],2),
+        $row['get_time'],
+        $statusMap[$row['status']] ?? "未知",
+        empty($row['remark']) ? "无" : $row['remark']
+    ];
         fputcsv($fp, $rowData, ',', '"');
     }
 
-    // 汇总行
+    // 汇总行：
     $sumRow = [
-        "汇总统计",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "配件总金额：".number_format($sum_parts,2),
-        "工时总金额：".number_format($sum_work,2),
-        "总收入：".number_format($sum_total,2),
-        "",
-        "",
-        ""
+        "汇总统计", // 第1列：工单编号
+        "", // 客户姓名
+        "", // 客户电话
+        "", // 客户地址
+        "", // 设备型号
+        "", // 故障描述
+        "", // 维修方案
+        "", // 维修配件
+        "配件成本总金额：".number_format($sum_cost,2), // 配件成本列
+        "配件总金额：".number_format($sum_parts,2), // 配件费用列
+        "上门费总金额：".number_format($sum_visit,2), // 上门服务费列
+        "手工费总金额：".number_format($sum_work,2), // 手工费用列
+        "总收入：".number_format($sum_total,2), // 合计金额列
+        "", // 取机时间
+        "", // 工单状态
+        "利润总金额：".number_format($sum_profit,2) // 商家备注列放最终利润
     ];
     fputcsv($fp, $sumRow, ',', '"');
 
@@ -157,6 +174,7 @@ $total_page = ceil($total/$limit);
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="logo.png">
 <title><?=$admin['shop_name']?>-维修工单管理</title>
 <style>
 /* 原有全部样式 一丝未动 */
@@ -237,6 +255,18 @@ td[data-label="备注"]{
         <div class="stat-card">
             <div>合计总收入</div>
             <h4>¥<?=number_format($sum_total,2)?></h4>
+        </div>
+        <div class="stat-card">
+        <div>配件总成本</div>
+            <h4 style="color:#c00;">¥<?=number_format($sum_cost,2)?></h4>
+        </div>
+        <div class="stat-card">
+            <div>总上门服务费</div>
+            <h4 style="color:#009944;">¥<?=number_format($sum_visit,2)?></h4>
+        </div>
+        <div class="stat-card">
+            <div>总利润（收入-成本+上门）</div>
+            <h4 style="color:#0066cc;">¥<?=number_format($sum_profit,2)?></h4>
         </div>
     </div>
 </div>

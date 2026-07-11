@@ -61,6 +61,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'){
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="logo.png">
 <title>维修工单-<?=htmlspecialchars($order['order_sn'])?></title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
@@ -126,6 +127,8 @@ button{width:100%;padding:13px;background:#0066cc;color:#fff;border:none;border-
         <p>营业时间：<?=htmlspecialchars($order['shop_time'])?></p>
         <?php endif; ?>
         <p>工单编号：<?=htmlspecialchars($order['order_sn'])?></p>
+        <!-- 新增工单创建时间 -->
+        <p>工单创建时间：<?=htmlspecialchars($order['create_time'])?></p>
     </div>
     <form method="post" action="">
         <div class="form-item">
@@ -173,18 +176,26 @@ button{width:100%;padding:13px;background:#0066cc;color:#fff;border:none;border-
         <div class="form-item">
             <label>维修项目/配件</label>
             <textarea class="readonly" rows="3" readonly>
-        <?php
-        if(count($items) > 0){
-            echo htmlspecialchars(implode("\n", $items));
-        }else{
-            echo "暂无维修项目";
-        }
-        ?>
+            <?php
+            if(count($items) > 0){
+                echo htmlspecialchars(implode("\n", $items));
+            }else{
+                echo "暂无维修项目";
+            }
+            ?>
             </textarea>
         </div>
         <div class="form-item">
-            <label>配件费用：¥<?=$order['parts_cost']?> 工时费：¥<?=$order['work_cost']?></label>
-            <div class="total">合计总价：¥<?=$order['total']?></div>
+            <?php
+            // 重新计算客户可见总价：配件费+工时费+上门费
+            $showTotal = $order['parts_cost'] + $order['work_cost'] + $order['visit_fee'];
+            ?>
+            <label>
+                配件费用：¥<?=number_format($order['parts_cost'],2)?> 
+                工时费：¥<?=number_format($order['work_cost'],2)?> 
+                上门服务费：¥<?=number_format($order['visit_fee'] ?? 0,2)?>
+            </label>
+            <div class="total">合计总价：¥<?=number_format($showTotal,2)?></div>
         </div>
         <div class="form-item">
             <label>您的补充留言</label>

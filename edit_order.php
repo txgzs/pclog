@@ -21,7 +21,9 @@ if($_POST){
     $fault = mysqli_real_escape_string($conn, trim($_POST['fault_desc']));
     $parts_cost = floatval($_POST['parts_cost']);
     $work_cost = floatval($_POST['work_cost']);
-    $total = $parts_cost + $work_cost;
+    $cost = floatval(trim($_POST['cost']));
+    $visit_fee = floatval(trim($_POST['visit_fee']));
+    $total = $parts_cost + $work_cost + $visit_fee;
     $gettime = trim($_POST['get_time']);
     $status = intval($_POST['status']);
 
@@ -63,8 +65,10 @@ if($_POST){
             fault_desc='$fault',
             img_list='$imgList',
             repair_items='$repair_json',
-            parts_cost=$parts_cost,
-            work_cost=$work_cost,
+            parts_cost='$parts_cost',
+            work_cost='$work_cost',
+            cost='$cost',
+            visit_fee='$visit_fee',
             total=$total,
             get_time='$gettime',
             status=$status,
@@ -81,6 +85,7 @@ if($_POST){
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="logo.png">
 <title>编辑工单</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
@@ -183,10 +188,10 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
         <div class="form-item">
             <label>维修配件（每行一条配件）</label>
             <textarea name="item" rows="3" placeholder="一行一个配件"><?php
-$editItems = json_decode($row['repair_items'], true);
-if(!is_array($editItems)) $editItems = [];
-echo htmlspecialchars(implode("\n", $editItems));
-?></textarea>
+                $editItems = json_decode($row['repair_items'], true);
+                if(!is_array($editItems)) $editItems = [];
+                echo htmlspecialchars(implode("\n", $editItems));
+                ?></textarea>
             <small>一行一个配件，保存后自动分行展示，不会出现代码文本</small>
         </div>
         <div class="row">
@@ -197,6 +202,16 @@ echo htmlspecialchars(implode("\n", $editItems));
             <div class="form-item">
                 <label>手工工时费</label>
                 <input type="number" step="0.01" min="0" name="work_cost" value="<?=htmlspecialchars($row['work_cost'])?>">
+            </div>
+        </div>
+        <div class="row">
+            <div class="form-item">
+                <label>配件成本（商家内部，客户不可见）</label>
+                <input type="number" step="0.01" min="0" name="cost" value="<?=htmlspecialchars($row['cost'] ?? '0.00')?>" required>
+            </div>
+            <div class="form-item">
+                <label>上门服务费</label>
+                <input type="number" step="0.01" min="0" name="visit_fee" value="<?=htmlspecialchars($row['visit_fee'] ?? '0.00')?>" required>
             </div>
         </div>
         <div class="form-item">

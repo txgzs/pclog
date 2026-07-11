@@ -1,8 +1,9 @@
 <?php
+date_default_timezone_set('Asia/Shanghai');
 header("Content-Type:text/html;charset=utf-8");
 $db_host = 'localhost';
-$db_user = 'root';// 本地mysql用户名自行修改
-$db_pwd = 'root';// 本地mysql密码自行修改
+$db_user = 'pclog';// 本地mysql用户名自行修改
+$db_pwd = 'hn1Ds83ftGmB1xdm';// 本地mysql密码自行修改
 $db_name = 'pclog';//数据库名称自行修改
 
 $conn = mysqli_connect($db_host,$db_user,$db_pwd,$db_name);

@@ -208,6 +208,12 @@ td[data-label="备注"]{
 .stat-card h4{font-size:22px;color:#0066cc;margin-top:4px;}
 .stat-btn{padding:8px 14px;background:#0066cc;color:#fff;border:none;border-radius:6px;cursor:pointer;}
 .stat-btn-gray{background:#999;}
+
+/* 工单状态单元格背景色 */
+.status-0 { background-color: #ffdddd; } /* 待修 淡红 */
+.status-1 { background-color: #fff7cc; } /* 维修中 淡黄 */
+.status-2 { background-color: #ddffdd; } /* 已修好 淡绿 */
+.status-3 { background-color: #ddeeff; } /* 已取走 淡蓝 */
 </style>
 </head>
 <body>
@@ -305,7 +311,7 @@ td[data-label="备注"]{
             <td data-label="客户"><?=$row['cust_name']?> <?=$row['cust_phone']?></td>
             <td data-label="设备"><?=$row['pc_model']?></td>
             <td data-label="金额">¥<?=$row['total']?></td>
-            <td data-label="状态">
+            <td data-label="状态" class="status-<?=$row['status']?>">
                 <?php
                 $status = ['待修','维修中','已修好','已取走'];
                 echo $status[$row['status']];

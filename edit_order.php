@@ -164,9 +164,18 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
             <textarea name="fault_desc" rows="3" required><?=htmlspecialchars($row['fault_desc'])?></textarea>
         </div>
         <div class="form-item">
-            <label>新增照片（手机可直接拍照）｜原有图片点击放大</label>
-            <input type="file" name="img[]" multiple accept="image/*" capture="environment">
-            <small>原有图片保留，仅新增上传</small>
+            <label>新增照片（相册/拍照双入口）｜原有图片点击放大</label>
+            <!-- 相册选择，支持多选 -->
+            <div style="margin-bottom:10px;">
+                <input type="file" name="img[]" multiple accept="image/*">
+                <small>从手机相册选择多张图片</small>
+            </div>
+            <!-- 直接启动相机拍摄 -->
+            <div>
+                <input type="file" name="img[]" accept="image/*" capture="environment">
+                <small>直接打开后置相机现场拍照</small>
+            </div>
+            <small>原有图片自动保留，仅新增本次上传图片；单张最大4M</small>
             <?php
             $imgs = explode(',',$row['img_list']);
             if(!empty($imgs[0])){

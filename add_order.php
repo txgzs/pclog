@@ -131,9 +131,18 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
             <textarea name="fault_desc" rows="3" required placeholder="详细描述故障现象"></textarea>
         </div>
         <div class="form-item">
-            <label>上传维修照片（可多选 / 手机直接拍照）</label>
-            <input type="file" name="img[]" multiple accept="image/*" capture="environment">
-            <small>手机点击可直接拍照，单张最大4M</small>
+            <label>上传维修照片</label>
+            <!-- 1、相册选择（多选图片） -->
+            <div style="margin-bottom:10px;">
+                <input type="file" name="img[]" multiple accept="image/*" id="albumUpload">
+                <small>从手机相册选择多张图片</small>
+            </div>
+            <!-- 2、直接启动相机拍摄（单张） -->
+            <div>
+                <input type="file" name="img[]" accept="image/*" capture="environment" id="cameraUpload">
+                <small>直接打开后置相机现场拍照</small>
+            </div>
+            <small style="color:#999;">两种方式可分开上传，图片会合并保存</small>
         </div>
         <div class="form-item">
             <label>维修方案</label>

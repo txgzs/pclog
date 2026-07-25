@@ -45,23 +45,8 @@ if($_POST){
     }
     $repair_json = json_encode($itemArr, JSON_UNESCAPED_UNICODE);
 
-    // 处理多图上传
-    $imgArr = [];
-    if(!empty($_FILES['img']['name'][0])){
-        foreach($_FILES['img']['name'] as $k=>$v){
-            $singleFile = [
-                'name' => $_FILES['img']['name'][$k],
-                'type' => $_FILES['img']['type'][$k],
-                'tmp_name' => $_FILES['img']['tmp_name'][$k],
-                'size' => $_FILES['img']['size'][$k]
-            ];
-            $res = uploadImg($singleFile);
-            if($res['code'] == 1){
-                $imgArr[] = $res['path'];
-            }
-        }
-    }
-    $img_list = implode(',',$imgArr);
+    // 从隐藏input获取图片路径
+    $img_list = mysqli_real_escape_string($conn,trim($_POST['img_list']));
 
     // 插入数据库：补充 cost、visit_fee、create_time 字段
     $sql = "INSERT INTO repair_order(
@@ -103,13 +88,73 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
 .back{display:inline-block;margin-bottom:15px;color:#0066cc;text-decoration:none}
 .row{display:flex;gap:10px}
 .row .form-item{flex:1}
+
+.img-box{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.img-item{
+    position:relative;
+    width:100px;
+    height:100px;
+}
+.img-box img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    border:1px solid #eee;
+    cursor:zoom-in;
+    transition: transform 0.2s ease;
+}
+.img-box img:hover{
+    transform: scale(1.05);
+}
+.del-img-btn{
+    position:absolute;
+    top:-6px;
+    right:-6px;
+    width:22px;
+    height:22px;
+    background:#f44336;
+    color:#fff;
+    border-radius:50%;
+    text-align:center;
+    line-height:22px;
+    font-weight:bold;
+    cursor:pointer;
+    font-size:16px;
+}
+.img-mask{
+    position: fixed;
+    top:0;
+    left:0;
+    width:100vw;
+    height:100vh;
+    background: rgba(0,0,0,0.85);
+    z-index:9999;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+}
+.img-mask img{
+    max-width:100%;
+    max-height:100%;
+    object-fit:contain;
+    cursor:zoom-out;
+}
+@media print{
+    .img-mask{display:none !important;}
+    .del-img-btn{display:none !important;}
+}
 </style>
 </head>
 <body>
 <div class="box">
     <a href="admin.php" class="back">← 返回工单列表</a>
     <h2>新建维修工单</h2>
-    <form method="post" enctype="multipart/form-data">
+    <!-- 表单移除 enctype，图片异步上传 -->
+    <form method="post">
+        <!-- 图片路径隐藏存储域 -->
+        <input type="hidden" name="img_list" id="img_list_input">
+
         <div class="form-item">
             <label>客户姓名</label>
             <input type="text" name="cust_name" required>
@@ -131,18 +176,10 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
             <textarea name="fault_desc" rows="3" required placeholder="详细描述故障现象"></textarea>
         </div>
         <div class="form-item">
-            <label>上传维修照片</label>
-            <!-- 1、相册选择（多选图片） -->
-            <div style="margin-bottom:10px;">
-                <input type="file" name="img[]" multiple accept="image/*" id="albumUpload">
-                <small>从手机相册选择多张图片</small>
-            </div>
-            <!-- 2、直接启动相机拍摄（单张） -->
-            <div>
-                <input type="file" name="img[]" accept="image/*" capture="environment" id="cameraUpload">
-                <small>直接打开后置相机现场拍照</small>
-            </div>
-            <small style="color:#999;">两种方式可分开上传，图片会合并保存</small>
+            <label>上传维修照片（选择图片自动上传）｜点击×删除图片</label>
+            <input type="file" id="file_upload" multiple accept="image/*">
+            <small>支持相册多选、手机弹窗拍照；图片自动压缩至1MB以内</small>
+            <div class="img-box" id="preview_box"></div>
         </div>
         <div class="form-item">
             <label>维修方案</label>
@@ -151,8 +188,8 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
         <div class="form-item">
             <label>维修配件（每行一条配件）</label>
             <textarea name="item" rows="3" placeholder="例如：
-            固态硬盘 350元
-            系统重装 80元"></textarea>
+固态硬盘 350元
+系统重装 80元"></textarea>
             <small>一行一个配件，保存后自动分行展示，不会出现代码文本</small>
         </div>
         <div class="row">
@@ -191,5 +228,101 @@ button{padding:12px 30px;background:#0066cc;color:#fff;border:none;border-radius
         <button type="submit">保存工单</button>
     </form>
 </div>
+
+<!-- 图片全屏放大遮罩层 -->
+<div class="img-mask" id="imgMask" onclick="closeImg()">
+    <img id="bigImg" src="">
+</div>
+
+<script>
+// 存储所有已上传图片路径
+let imageList = [];
+const previewBox = document.getElementById('preview_box');
+const inputImgList = document.getElementById('img_list_input');
+
+// 渲染预览图
+function renderPreview(){
+    previewBox.innerHTML = '';
+    imageList.forEach(path=>{
+        const wrap = document.createElement('div');
+        wrap.className = 'img-item';
+        wrap.innerHTML = `
+            <img src="${path}" onclick='openImg("${path}")'>
+            <span class="del-img-btn" onclick="deleteImg('${path}')">×</span>
+        `;
+        previewBox.appendChild(wrap);
+    });
+    inputImgList.value = imageList.join(',');
+}
+
+// 文件选中自动异步上传
+document.getElementById('file_upload').addEventListener('change',async function(e){
+    const files = e.target.files;
+    if(files.length === 0) return;
+    const fd = new FormData();
+    for(let i=0;i<files.length;i++){
+        fd.append('img[]',files[i]);
+    }
+    try{
+        const res = await fetch('upload_ajax.php',{
+            method:'POST',
+            credentials: 'include',
+            body:fd
+        });
+        const json = await res.json();
+        if(json.code === 1){
+            imageList = imageList.concat(json.data);
+            renderPreview();
+            let tip = '图片上传完成！';
+            if(json.msg) tip += " 警告：" + json.msg;
+            alert(tip);
+        }else{
+            alert('上传失败：'+json.msg);
+        }
+    }catch(err){
+        console.error(err);
+        alert('网络请求失败，请检查服务器/网络');
+    }
+    this.value = '';
+});
+
+// 删除图片（调用删除接口，删除服务器文件）
+async function deleteImg(imgPath){
+    if(!confirm('确定删除这张图片？删除后无法恢复！')) return;
+    const fd = new FormData();
+    fd.append('imgpath', imgPath);
+    try{
+        const res = await fetch('del_img_ajax.php',{
+            method:'POST',
+            credentials: 'include',
+            body:fd
+        });
+        const json = await res.json();
+        if(json.code === 1){
+            imageList = imageList.filter(p=>p!==imgPath);
+            renderPreview();
+            alert('删除成功');
+        }else{
+            alert(json.msg);
+        }
+    }catch(e){
+        alert('请求失败');
+    }
+}
+
+// 大图预览弹窗
+function openImg(src){
+    const mask = document.getElementById('imgMask');
+    const bigImg = document.getElementById('bigImg');
+    bigImg.src = src;
+    mask.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+function closeImg(){
+    const mask = document.getElementById('imgMask');
+    mask.style.display = 'none';
+    document.body.style.overflow = '';
+}
+</script>
 </body>
 </html>
